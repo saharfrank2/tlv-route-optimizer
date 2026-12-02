@@ -4,6 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>TLV Navigator | Curated Urban Day Itineraries</title>
+    <!-- Apply saved / system theme before first paint to avoid a flash -->
+    <script>
+        (function () {
+            try {
+                var saved = localStorage.getItem('tlv-theme');
+                var dark = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+                if (dark) document.documentElement.classList.add('dark');
+            } catch (e) {}
+        })();
+    </script>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Luxury Serif & Sans Fonts -->
@@ -17,25 +27,30 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
     <script>
+        // Palette colors resolve to CSS variables (defined in <style>) so they swap with the theme
+        const themeColor = (name) => `rgb(var(--c-${name}) / <alpha-value>)`;
         tailwind.config = {
+            darkMode: 'class',
             theme: {
                 extend: {
                     colors: {
-                        cream: '#FAF8F5',
+                        cream: themeColor('cream'),
+                        surface: themeColor('surface'),
+                        ink: '#1C1C1A', // constant dark: footer, overlays, text on gold
                         sand: {
-                            light: '#F5F2EB',
-                            DEFAULT: '#EFECE6',
-                            dark: '#D8D2C5',
+                            light: themeColor('sand-light'),
+                            DEFAULT: themeColor('sand'),
+                            dark: themeColor('sand-dark'),
                         },
                         gold: {
-                            DEFAULT: '#B39366',
-                            light: '#D4BD9B',
-                            dark: '#8C6F47',
+                            DEFAULT: themeColor('gold'),
+                            light: themeColor('gold-light'),
+                            dark: themeColor('gold-dark'),
                         },
                         charcoal: {
-                            DEFAULT: '#1C1C1A',
-                            soft: '#2D2D2A',
-                            muted: '#5A5A55',
+                            DEFAULT: themeColor('charcoal'),
+                            soft: themeColor('charcoal-soft'),
+                            muted: themeColor('charcoal-muted'),
                         }
                     },
                     fontFamily: {
@@ -49,23 +64,59 @@
     </script>
 
     <style>
+        /* Theme tokens (space-separated RGB so Tailwind opacity modifiers work) */
+        :root {
+            --c-cream: 250 248 245;
+            --c-surface: 255 255 255;
+            --c-sand-light: 245 242 235;
+            --c-sand: 239 236 230;
+            --c-sand-dark: 216 210 197;
+            --c-gold: 179 147 102;
+            --c-gold-light: 212 189 155;
+            --c-gold-dark: 140 111 71;
+            --c-charcoal: 28 28 26;
+            --c-charcoal-soft: 45 45 42;
+            --c-charcoal-muted: 90 90 85;
+            color-scheme: light;
+        }
+
+        html.dark {
+            --c-cream: 19 18 16;            /* #131210 page background */
+            --c-surface: 30 29 26;          /* #1E1D1A cards */
+            --c-sand-light: 26 25 22;       /* #1A1916 */
+            --c-sand: 42 40 35;             /* #2A2823 */
+            --c-sand-dark: 58 55 47;        /* #3A372F */
+            --c-gold: 201 166 115;          /* #C9A673 */
+            --c-gold-light: 224 203 168;    /* #E0CBA8 */
+            --c-gold-dark: 191 161 119;     /* #BFA177 */
+            --c-charcoal: 237 232 223;      /* #EDE8DF primary text */
+            --c-charcoal-soft: 214 208 196; /* #D6D0C4 */
+            --c-charcoal-muted: 168 162 150;/* #A8A296 secondary text */
+            color-scheme: dark;
+        }
+
         body {
-            background-color: #FAF8F5;
-            color: #1C1C1A;
+            background-color: rgb(var(--c-cream));
+            color: rgb(var(--c-charcoal));
             font-family: 'Plus Jakarta Sans', sans-serif;
+            transition: background-color 0.3s ease, color 0.3s ease;
         }
 
         .luxury-header {
-            background: rgba(250, 248, 245, 0.94);
+            background: rgb(var(--c-cream) / 0.94);
             backdrop-filter: blur(16px);
             -webkit-backdrop-filter: blur(16px);
-            border-bottom: 1px solid rgba(179, 147, 102, 0.2);
+            border-bottom: 1px solid rgb(var(--c-gold) / 0.2);
         }
 
         .luxury-card {
-            background: #FFFFFF;
-            border: 1px solid rgba(179, 147, 102, 0.22);
+            background: rgb(var(--c-surface));
+            border: 1px solid rgb(var(--c-gold) / 0.22);
             box-shadow: 0 10px 30px -10px rgba(28, 28, 26, 0.04);
+        }
+
+        html.dark .luxury-card {
+            box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
         }
 
         #map {
@@ -92,27 +143,54 @@
         }
 
         .leaflet-popup-content-wrapper {
-            background: #FAF8F5;
-            color: #1C1C1A;
+            background: rgb(var(--c-cream));
+            color: rgb(var(--c-charcoal));
             border-radius: 12px;
-            border: 1px solid rgba(179, 147, 102, 0.3);
+            border: 1px solid rgb(var(--c-gold) / 0.3);
             box-shadow: 0 10px 25px rgba(0,0,0,0.08);
             font-family: 'Plus Jakarta Sans', sans-serif;
             padding: 4px;
         }
 
         .leaflet-popup-tip {
-            background: #FAF8F5;
+            background: rgb(var(--c-cream));
+        }
+
+        .leaflet-container a.leaflet-popup-close-button {
+            color: rgb(var(--c-charcoal-muted));
+        }
+
+        /* Dark map: invert OSM tiles and restyle controls */
+        html.dark .leaflet-tile-pane {
+            filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9);
+        }
+        html.dark .leaflet-container {
+            background: rgb(var(--c-sand-light));
+        }
+        html.dark .leaflet-bar a {
+            background: rgb(var(--c-surface));
+            color: rgb(var(--c-charcoal));
+            border-bottom-color: rgb(var(--c-sand));
+        }
+        html.dark .leaflet-bar a:hover {
+            background: rgb(var(--c-sand));
+        }
+        html.dark .leaflet-control-attribution {
+            background: rgb(var(--c-surface) / 0.8);
+            color: rgb(var(--c-charcoal-muted));
+        }
+        html.dark .leaflet-control-attribution a {
+            color: rgb(var(--c-gold));
         }
 
         ::-webkit-scrollbar {
             width: 5px;
         }
         ::-webkit-scrollbar-track {
-            background: #F5F2EB;
+            background: rgb(var(--c-sand-light));
         }
         ::-webkit-scrollbar-thumb {
-            background: #B39366;
+            background: rgb(var(--c-gold));
             border-radius: 3px;
         }
     </style>
@@ -138,9 +216,21 @@
                 <a href="#about" class="hover:text-gold transition-colors py-1">Philosophy</a>
             </nav>
 
-            <a href="#planner" class="border border-charcoal/40 hover:border-gold hover:text-gold text-charcoal text-[11px] uppercase tracking-[0.2em] px-6 py-2.5 rounded-full transition-all">
-                Plan Itinerary
-            </a>
+            <div class="flex items-center gap-4 lg:gap-6">
+                <!-- Light / Dark toggle -->
+                <button id="themeToggle" type="button" role="switch" aria-checked="false" aria-label="Toggle dark mode" title="Toggle dark mode" onclick="toggleTheme()"
+                    class="relative inline-flex items-center w-14 h-7 shrink-0 rounded-full border border-gold/40 bg-sand-light hover:border-gold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2 focus-visible:ring-offset-cream">
+                    <i class="fa-solid fa-sun absolute left-[7px] text-[10px] text-gold/50" aria-hidden="true"></i>
+                    <i class="fa-solid fa-moon absolute right-[7px] text-[10px] text-gold/50" aria-hidden="true"></i>
+                    <span id="themeKnob" class="relative z-10 ml-[3px] w-5 h-5 rounded-full bg-gold text-ink flex items-center justify-center shadow-sm transition-transform duration-300 ease-out">
+                        <i id="themeIcon" class="fa-solid fa-sun text-[10px]" aria-hidden="true"></i>
+                    </span>
+                </button>
+
+                <a href="#planner" class="border border-charcoal/40 hover:border-gold hover:text-gold text-charcoal text-[11px] uppercase tracking-[0.2em] px-6 py-2.5 rounded-full transition-all">
+                    Plan Itinerary
+                </a>
+            </div>
         </div>
     </header>
 
@@ -177,7 +267,7 @@
 
             <!-- Category Tabs -->
             <div class="flex items-center justify-center space-x-2 md:space-x-3 overflow-x-auto pb-8 text-xs tracking-wider">
-                <button onclick="filterCategory('all', this)" class="cat-btn active whitespace-nowrap bg-charcoal text-white px-5 py-2.5 rounded-full transition-all font-light">All Highlights</button>
+                <button onclick="filterCategory('all', this)" class="cat-btn active whitespace-nowrap bg-charcoal text-cream px-5 py-2.5 rounded-full transition-all font-light">All Highlights</button>
                 <button onclick="filterCategory('culture', this)" class="cat-btn whitespace-nowrap border border-charcoal/20 text-charcoal px-5 py-2.5 rounded-full hover:border-gold hover:text-gold transition-all font-light">Culture & Arts</button>
                 <button onclick="filterCategory('culinary', this)" class="cat-btn whitespace-nowrap border border-charcoal/20 text-charcoal px-5 py-2.5 rounded-full hover:border-gold hover:text-gold transition-all font-light">Culinary & Markets</button>
                 <button onclick="filterCategory('neighborhoods', this)" class="cat-btn whitespace-nowrap border border-charcoal/20 text-charcoal px-5 py-2.5 rounded-full hover:border-gold hover:text-gold transition-all font-light">Historic Quarters</button>
@@ -203,7 +293,7 @@
                         <!-- Loaded dynamically -->
                     </div>
 
-                    <button id="optimizeBtn" onclick="optimizeRoute()" class="w-full bg-charcoal hover:bg-gold text-white hover:text-charcoal py-3.5 rounded-xl font-medium transition-all shadow-sm text-xs uppercase tracking-[0.25em] mt-3 flex items-center justify-center space-x-2">
+                    <button id="optimizeBtn" onclick="optimizeRoute()" class="w-full bg-charcoal hover:bg-gold text-cream hover:text-ink py-3.5 rounded-xl font-medium transition-all shadow-sm text-xs uppercase tracking-[0.25em] mt-3 flex items-center justify-center space-x-2">
                         <span>Generate Optimal Schedule</span>
                     </button>
                 </div>
@@ -257,14 +347,14 @@
     </section>
 
     <!-- Details Modal Popup -->
-    <div id="placeModal" class="fixed inset-0 z-50 bg-charcoal/70 backdrop-blur-sm flex items-center justify-center p-4 opacity-0 pointer-events-none transition-all duration-300">
+    <div id="placeModal" class="fixed inset-0 z-50 bg-ink/70 backdrop-blur-sm flex items-center justify-center p-4 opacity-0 pointer-events-none transition-all duration-300">
         <div class="bg-cream rounded-2xl max-w-xl w-full overflow-hidden shadow-2xl border border-gold/30 transform scale-95 transition-transform duration-300" id="modalBox">
             <div class="relative h-64 overflow-hidden">
                 <img id="modalImg" src="" alt="" class="w-full h-full object-cover">
                 <button onclick="closeModal()" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-cream/90 backdrop-blur-md text-charcoal hover:text-gold flex items-center justify-center transition-colors">
                     <i class="fa-solid fa-xmark text-lg"></i>
                 </button>
-                <span id="modalCategory" class="absolute bottom-4 left-4 bg-charcoal/80 text-gold-light text-[10px] uppercase tracking-widest px-3 py-1 rounded-full font-light backdrop-blur-sm"></span>
+                <span id="modalCategory" class="absolute bottom-4 left-4 bg-ink/80 text-gold-light text-[10px] uppercase tracking-widest px-3 py-1 rounded-full font-light backdrop-blur-sm"></span>
             </div>
             <div class="p-6 md:p-8 space-y-4">
                 <h3 id="modalTitle" class="font-serif text-2xl text-charcoal font-normal"></h3>
@@ -290,7 +380,7 @@
     </section>
 
     <!-- Footer -->
-    <footer class="bg-charcoal text-white/80 py-12 px-6 text-center text-xs">
+    <footer class="bg-ink text-white/80 py-12 px-6 text-center text-xs">
         <div class="max-w-7xl mx-auto space-y-4">
             <div class="font-luxury text-lg tracking-[0.25em] text-white uppercase font-light">TLV NAVIGATOR</div>
             <p class="text-white/40 text-[11px] tracking-wider max-w-sm mx-auto font-light">
@@ -464,7 +554,7 @@
                 item.className = `p-3.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between ${
                     isChecked 
                         ? 'border-gold bg-sand-light/80 shadow-sm' 
-                        : 'border-sand bg-white hover:border-gold/40'
+                        : 'border-sand bg-surface hover:border-gold/40'
                 }`;
                 item.onclick = () => togglePlace(place.id);
 
@@ -495,7 +585,7 @@
                     <div>
                         <div class="relative h-56 overflow-hidden bg-sand-light">
                             <img src="${place.image}" alt="${place.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" onerror="this.src='https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?q=80&w=1000&auto=format&fit=crop'">
-                            <div class="absolute inset-0 bg-gradient-to-t from-charcoal/70 via-transparent to-transparent"></div>
+                            <div class="absolute inset-0 bg-gradient-to-t from-ink/70 via-transparent to-transparent"></div>
                             <span class="absolute top-4 right-4 bg-cream/90 backdrop-blur-md text-charcoal text-[9px] uppercase tracking-widest px-3 py-1 rounded-full font-medium">
                                 ${place.category}
                             </span>
@@ -532,12 +622,12 @@
 
         function filterCategory(cat, element) {
             document.querySelectorAll('.cat-btn').forEach(btn => {
-                btn.classList.remove('bg-charcoal', 'text-white');
+                btn.classList.remove('bg-charcoal', 'text-cream');
                 btn.classList.add('border', 'border-charcoal/20', 'text-charcoal');
             });
             if (element) {
                 element.classList.remove('border', 'border-charcoal/20', 'text-charcoal');
-                element.classList.add('bg-charcoal', 'text-white');
+                element.classList.add('bg-charcoal', 'text-cream');
             }
             renderPlacesList(cat);
         }
@@ -557,8 +647,8 @@
                         fillOpacity: 0.95
                     }).bindPopup(`
                         <div style="padding:4px;">
-                            <h5 style="font-family:'Playfair Display', serif; font-size:13px; margin:0 0 4px 0; color:#1C1C1A;">${place.name}</h5>
-                            <p style="font-size:11px; margin:0; color:#5A5A55; line-height:1.4;">${place.desc}</p>
+                            <h5 style="font-family:'Playfair Display', serif; font-size:13px; margin:0 0 4px 0; color:rgb(var(--c-charcoal));">${place.name}</h5>
+                            <p style="font-size:11px; margin:0; color:rgb(var(--c-charcoal-muted)); line-height:1.4;">${place.desc}</p>
                         </div>
                     `);
                     markersLayer.addLayer(marker);
@@ -664,7 +754,7 @@
                 const item = document.createElement('div');
                 item.className = "flex items-start space-x-4 border-l border-gold/40 pl-4 relative";
                 item.innerHTML = `
-                    <div class="absolute -left-[5px] top-1.5 w-2.5 h-2.5 rounded-full bg-gold border-2 border-white"></div>
+                    <div class="absolute -left-[5px] top-1.5 w-2.5 h-2.5 rounded-full bg-gold border-2 border-surface"></div>
                     <div class="flex-1">
                         <div class="flex items-center justify-between">
                             <h5 class="font-medium text-xs text-charcoal uppercase tracking-wider">${idx + 1}. ${spot.name}</h5>
@@ -711,6 +801,38 @@
             document.getElementById('modalBox').classList.add('scale-95');
         }
 
+        // Theme (light / dark) handling
+        function isDarkMode() {
+            return document.documentElement.classList.contains('dark');
+        }
+
+        function applyThemeUI() {
+            const dark = isDarkMode();
+            const toggle = document.getElementById('themeToggle');
+            const knob = document.getElementById('themeKnob');
+            const icon = document.getElementById('themeIcon');
+            toggle.setAttribute('aria-checked', String(dark));
+            knob.classList.toggle('translate-x-7', dark);
+            icon.className = `fa-solid ${dark ? 'fa-moon' : 'fa-sun'} text-[10px]`;
+        }
+
+        function toggleTheme() {
+            const dark = !isDarkMode();
+            document.documentElement.classList.toggle('dark', dark);
+            try { localStorage.setItem('tlv-theme', dark ? 'dark' : 'light'); } catch (e) {}
+            applyThemeUI();
+        }
+
+        // Follow OS theme changes while the user hasn't picked one explicitly
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+            let saved = null;
+            try { saved = localStorage.getItem('tlv-theme'); } catch (err) {}
+            if (saved) return;
+            document.documentElement.classList.toggle('dark', e.matches);
+            applyThemeUI();
+        });
+
+        applyThemeUI();
         window.onload = initMap;
     </script>
 </body>
